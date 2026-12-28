@@ -68,17 +68,23 @@ module.exports = plugin.withOptions((options = {}) => {
 		importFontFace: true,
 	});
 
-	return ({ addBase, addUtilities, variants, e, theme }) => {
+	return ({
+		addBase,
+		addUtilities,
+		variants,
+		e = (name) => name.replace(/[^\w-]/g, "\\$&"),
+		theme,
+	}) => {
 		const { availableFeatures, utilities, base } = Inter;
 
 		const defaultFontFeaturesTheme = { default: ["calt", "kern"] };
 		const defaultFontSizeVariants = ["responsive"];
 
-		const fontSizeTheme = theme("fontSize");
-		const fontSizeVariants = variants("fontSize", defaultFontSizeVariants);
+		const fontSizeTheme = theme("fontSize", {});
+		const fontSizeVariants = variants?.("fontSize", defaultFontSizeVariants);
 		const fontFeaturesTheme = theme("interFontFeatures", defaultFontFeaturesTheme);
 		const fontFeatures = defaults(fontFeaturesTheme, defaultFontFeaturesTheme);
-		const fontFeaturesVariants = variants("interFontFeatures", defaultFontSizeVariants);
+		const fontFeaturesVariants = variants?.("interFontFeatures", defaultFontSizeVariants);
 		const baseStyles = { ...(config.importFontFace ? base : {}) };
 
 		const fontSizeStyles = (fontSize) => {
@@ -139,6 +145,22 @@ module.exports = plugin.withOptions((options = {}) => {
 		// Add @font-face if importFontFace: true
 		// see https://rsms.me/inter/inter.css
 		addBase(baseStyles);
+
+		// Tailwind 4 requires a single utility class at the top level.
+		if (!variants) {
+			const inter = { ...utilities[".font-inter"] };
+			for (const [key, rules] of Object.entries(utilities)) {
+				if (key.startsWith("@supports")) inter[key] = rules[".font-inter"];
+			}
+			for (const [selector, rules] of Object.entries({
+				...fontFeatureUtilities,
+				...fontSizeUtilities,
+			})) {
+				inter[selector.replace(/\.font-inter/g, "&")] = rules;
+			}
+			addUtilities({ ".font-inter": inter });
+			return;
+		}
 
 		// Add .font-inter
 		addUtilities(utilities);
