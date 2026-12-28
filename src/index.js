@@ -71,6 +71,7 @@ module.exports = plugin.withOptions((options = {}) => {
 	return ({
 		addBase,
 		addUtilities,
+		matchUtilities,
 		variants,
 		e = (name) => name.replace(/[^\w-]/g, "\\$&"),
 		theme,
@@ -106,22 +107,12 @@ module.exports = plugin.withOptions((options = {}) => {
 				: null;
 		};
 
-		const fontFeatureUtilities = {
-			...{
-				".font-inter .font-feature-normal, .font-inter.font-feature-normal": {
-					...fontFeatureStyles("normal"),
-				},
-			},
-			...mapObject(fontFeatures, (modifier, value) => {
-				const features = generateFeatures(value, availableFeatures);
-
-				return [
-					`.font-inter .${e(`font-feature-${modifier}`)},.font-inter.${e(`font-feature-${modifier}`)}`,
-					{
-						...fontFeatureStyles(features),
-					},
-				];
-			}),
+		const featureValues = {
+			normal: "normal",
+			...mapObject(fontFeatures, (modifier, value) => [
+				modifier,
+				generateFeatures(value, availableFeatures),
+			]),
 		};
 
 		const fontSizeUtilities = Object.entries(fontSizeTheme).reduce(
@@ -158,7 +149,20 @@ module.exports = plugin.withOptions((options = {}) => {
 		}
 
 		// Add .font-feature-{modifier} utility classes
-		addUtilities(fontFeatureUtilities, fontFeaturesVariants);
+		if (variants) {
+			const featureUtilities = mapObject(featureValues, (modifier, value) => {
+				const name = e(`font-feature-${modifier}`);
+				return [`.font-inter .${name}, .font-inter.${name}`, { ...fontFeatureStyles(value) }];
+			});
+			addUtilities(featureUtilities, fontFeaturesVariants);
+		} else {
+			// Let Tailwind 4 parse modifiers such as "v1.2" before escaping the selector.
+			matchUtilities({
+				"font-feature": (value) => ({
+					"&.font-inter, .font-inter &": fontFeatureStyles(value),
+				}),
+			}, { values: featureValues });
+		}
 
 		// On v4, scoped text-* selectors would outrank native responsive sizes.
 		if (variants) {

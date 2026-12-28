@@ -28,3 +28,18 @@ test("Inter leaves responsive sizes to Tailwind 4", { skip: !compile }, async ()
 	const sizes = /font-size:\s*[^;]+;/g;
 	assert.deepEqual(css.match(sizes), native.build(candidates).match(sizes));
 });
+
+test("Inter supports dotted feature names in Tailwind 4", { skip: !compile }, async () => {
+	const config = { theme: { extend: { interFontFeatures: { "v1.2": ["tnum"] } } } };
+	const compiler = await compile(
+		`@config "config"; @plugin "inter" { importFontFace: false; }
+		.price { @apply font-feature-v1.2; }
+		${theme}`,
+		{ loadModule: async (id) => ({ module: id === "config" ? config : inter, base: "." }) },
+	);
+	const css = compiler.build(["font-feature-v1.2", "md:font-feature-v1.2"]);
+	assert.ok(css.includes(".font-feature-v1\\.2"));
+	assert.ok(css.includes(".md\\:font-feature-v1\\.2"));
+	assert.ok(css.includes(".price"));
+	assert.equal(css.match(/font-feature-settings: "tnum" 1;/g).length, 3);
+});
