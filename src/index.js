@@ -146,24 +146,16 @@ module.exports = plugin.withOptions((options = {}) => {
 		// see https://rsms.me/inter/inter.css
 		addBase(baseStyles);
 
-		// Tailwind 4 requires a single utility class at the top level.
+		// Tailwind 4 expects @supports inside the utility instead of at the top level.
 		if (!variants) {
 			const inter = { ...utilities[".font-inter"] };
 			for (const [key, rules] of Object.entries(utilities)) {
 				if (key.startsWith("@supports")) inter[key] = rules[".font-inter"];
 			}
-			for (const [selector, rules] of Object.entries({
-				...fontFeatureUtilities,
-				...fontSizeUtilities,
-			})) {
-				inter[selector.replace(/\.font-inter/g, "&")] = rules;
-			}
 			addUtilities({ ".font-inter": inter });
-			return;
+		} else {
+			addUtilities(utilities);
 		}
-
-		// Add .font-inter
-		addUtilities(utilities);
 
 		// Add .font-feature-{modifier} utility classes
 		addUtilities(fontFeatureUtilities, fontFeaturesVariants);
