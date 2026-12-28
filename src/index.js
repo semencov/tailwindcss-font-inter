@@ -80,7 +80,7 @@ module.exports = plugin.withOptions((options = {}) => {
 		const defaultFontFeaturesTheme = { default: ["calt", "kern"] };
 		const defaultFontSizeVariants = ["responsive"];
 
-		const fontSizeTheme = theme("fontSize", {});
+		const fontSizeTheme = variants ? theme("fontSize", {}) : {};
 		const fontSizeVariants = variants?.("fontSize", defaultFontSizeVariants);
 		const fontFeaturesTheme = theme("interFontFeatures", defaultFontFeaturesTheme);
 		const fontFeatures = defaults(fontFeaturesTheme, defaultFontFeaturesTheme);
@@ -160,7 +160,9 @@ module.exports = plugin.withOptions((options = {}) => {
 		// Add .font-feature-{modifier} utility classes
 		addUtilities(fontFeatureUtilities, fontFeaturesVariants);
 
-		// Add .font-inter.text-{size} utility classes
-		addUtilities(fontSizeUtilities, fontSizeVariants);
+		// On v4, scoped text-* selectors would outrank native responsive sizes.
+		if (variants) {
+			addUtilities(fontSizeUtilities, fontSizeVariants);
+		}
 	};
 });
