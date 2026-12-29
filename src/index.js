@@ -68,17 +68,24 @@ module.exports = plugin.withOptions((options = {}) => {
 		importFontFace: true,
 	});
 
-	return ({ addBase, addUtilities, variants, e, theme }) => {
+	return ({
+		addBase,
+		addUtilities,
+		matchUtilities,
+		variants,
+		e = (name) => name.replace(/[^\w-]/g, "\\$&"),
+		theme,
+	}) => {
 		const { availableFeatures, utilities, base } = Inter;
 
 		const defaultFontFeaturesTheme = { default: ["calt", "kern"] };
 		const defaultFontSizeVariants = ["responsive"];
 
-		const fontSizeTheme = theme("fontSize");
-		const fontSizeVariants = variants("fontSize", defaultFontSizeVariants);
+		const fontSizeTheme = variants ? theme("fontSize", {}) : {};
+		const fontSizeVariants = variants?.("fontSize", defaultFontSizeVariants);
 		const fontFeaturesTheme = theme("interFontFeatures", defaultFontFeaturesTheme);
 		const fontFeatures = defaults(fontFeaturesTheme, defaultFontFeaturesTheme);
-		const fontFeaturesVariants = variants("interFontFeatures", defaultFontSizeVariants);
+		const fontFeaturesVariants = variants?.("interFontFeatures", defaultFontSizeVariants);
 		const baseStyles = { ...(config.importFontFace ? base : {}) };
 
 		const fontSizeStyles = (fontSize) => {
@@ -100,22 +107,12 @@ module.exports = plugin.withOptions((options = {}) => {
 				: null;
 		};
 
-		const fontFeatureUtilities = {
-			...{
-				".font-inter .font-feature-normal, .font-inter.font-feature-normal": {
-					...fontFeatureStyles("normal"),
-				},
-			},
-			...mapObject(fontFeatures, (modifier, value) => {
-				const features = generateFeatures(value, availableFeatures);
-
-				return [
-					`.font-inter .${e(`font-feature-${modifier}`)},.font-inter.${e(`font-feature-${modifier}`)}`,
-					{
-						...fontFeatureStyles(features),
-					},
-				];
-			}),
+		const featureValues = {
+			normal: "normal",
+			...mapObject(fontFeatures, (modifier, value) => [
+				modifier,
+				generateFeatures(value, availableFeatures),
+			]),
 		};
 
 		const fontSizeUtilities = Object.entries(fontSizeTheme).reduce(
@@ -140,13 +137,49 @@ module.exports = plugin.withOptions((options = {}) => {
 		// see https://rsms.me/inter/inter.css
 		addBase(baseStyles);
 
-		// Add .font-inter
-		addUtilities(utilities);
+		// Tailwind 4 expects @supports inside the utility instead of at the top level.
+		if (!variants) {
+			const inter = { ...utilities[".font-inter"] };
+			for (const [key, rules] of Object.entries(utilities)) {
+				if (key.startsWith("@supports")) inter[key] = rules[".font-inter"];
+			}
+			addUtilities({ ".font-inter": inter });
+		} else {
+			addUtilities(utilities);
+		}
 
 		// Add .font-feature-{modifier} utility classes
-		addUtilities(fontFeatureUtilities, fontFeaturesVariants);
+		if (variants) {
+			const featureUtilities = mapObject(featureValues, (modifier, value) => {
+				const name = e(`font-feature-${modifier}`);
+				return [`.font-inter .${name}, .font-inter.${name}`, { ...fontFeatureStyles(value) }];
+			});
+			addUtilities(featureUtilities, fontFeaturesVariants);
+		} else {
+			// Only static utilities have their nested selectors prefixed by Tailwind.
+			const scoped = (value) => ({
+				"&.font-inter, .font-inter &": fontFeatureStyles(value),
+			});
+			const modifiers = [];
+			for (const [name, value] of Object.entries(featureValues)) {
+				if (/^[\w-]+$/.test(name)) {
+					addUtilities({ [`.font-feature-${name}`]: scoped(value) });
+				} else {
+					// Dotted names like "v1.2" are not valid static utility selectors.
+					modifiers.push([name, value]);
+				}
+			}
+			if (modifiers.length) {
+				matchUtilities(
+					{ "font-feature": scoped },
+					{ values: Object.fromEntries(modifiers) },
+				);
+			}
+		}
 
-		// Add .font-inter.text-{size} utility classes
-		addUtilities(fontSizeUtilities, fontSizeVariants);
+		// On v4, scoped text-* selectors would outrank native responsive sizes.
+		if (variants) {
+			addUtilities(fontSizeUtilities, fontSizeVariants);
+		}
 	};
 });
