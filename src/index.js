@@ -156,12 +156,25 @@ module.exports = plugin.withOptions((options = {}) => {
 			});
 			addUtilities(featureUtilities, fontFeaturesVariants);
 		} else {
-			// Let Tailwind 4 parse modifiers such as "v1.2" before escaping the selector.
-			matchUtilities({
-				"font-feature": (value) => ({
-					"&.font-inter, .font-inter &": fontFeatureStyles(value),
-				}),
-			}, { values: featureValues });
+			// Only static utilities have their nested selectors prefixed by Tailwind.
+			const scoped = (value) => ({
+				"&.font-inter, .font-inter &": fontFeatureStyles(value),
+			});
+			const modifiers = [];
+			for (const [name, value] of Object.entries(featureValues)) {
+				if (/^[\w-]+$/.test(name)) {
+					addUtilities({ [`.font-feature-${name}`]: scoped(value) });
+				} else {
+					// Dotted names like "v1.2" are not valid static utility selectors.
+					modifiers.push([name, value]);
+				}
+			}
+			if (modifiers.length) {
+				matchUtilities(
+					{ "font-feature": scoped },
+					{ values: Object.fromEntries(modifiers) },
+				);
+			}
 		}
 
 		// On v4, scoped text-* selectors would outrank native responsive sizes.

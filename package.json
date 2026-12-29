@@ -10,6 +10,7 @@
 		"inter.json"
 	],
 	"scripts": {
+		"test": "node --test test/responsive-sizes.js",
 		"update": "node ./update.js",
 		"lint": "biome lint .",
 		"lint:fix": "biome check . --write"

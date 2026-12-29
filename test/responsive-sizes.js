@@ -43,3 +43,31 @@ test("Inter supports dotted feature names in Tailwind 4", { skip: !compile }, as
 	assert.ok(css.includes(".price"));
 	assert.equal(css.match(/font-feature-settings: "tnum" 1;/g).length, 3);
 });
+
+test("Inter scopes prefixed features in Tailwind 4", { skip: !compile }, async () => {
+	const compiler = await compile(
+		`@plugin "inter" { importFontFace: false; }
+		${theme.replace("@theme", "@theme prefix(tw)")}`,
+		{ loadModule: async () => ({ module: inter, base: "." }) },
+	);
+	const css = compiler.build(["tw:font-feature-default", "tw:md:font-feature-normal"]);
+	assert.match(css, /\.tw\\:font-feature-default/);
+	assert.match(css, /\.tw\\:md\\:font-feature-normal/);
+	// Tailwind may either flatten the scopes or retain the nested & selector.
+	assert.match(css, /(?:&|\.tw\\:font-feature-default)\.tw\\:font-inter/);
+	assert.match(css, /\.tw\\:font-inter (?:&|\.tw\\:font-feature-default)/);
+	assert.doesNotMatch(css, /\.font-inter\b/);
+});
+
+test("Inter keeps scoped features in Tailwind 3", { skip: !!compile }, async () => {
+	const postcss = require("postcss");
+	const tailwind = require("tailwindcss");
+	const { css } = await postcss([
+		tailwind({
+			content: [{ raw: "font-inter font-feature-default" }],
+			plugins: [inter({ importFontFace: false })],
+		}),
+	]).process("@tailwind utilities;", { from: undefined });
+	assert.match(css, /\.font-inter \.font-feature-default/);
+	assert.match(css, /\.font-inter\.font-feature-default/);
+});
